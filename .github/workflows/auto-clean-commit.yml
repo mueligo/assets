@@ -1,0 +1,45 @@
+name: Auto clean commit
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-clean-commit
+  cancel-in-progress: false
+
+jobs:
+  clean:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Squash history into one clean commit
+        run: |
+          count=$(git rev-list --count HEAD)
+          echo "commits: $count"
+          if [ "$count" -le 1 ]; then
+            echo "already clean, nothing to do"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          msg=$(git log -1 --format=%s)
+          case "$msg" in
+            Merge*) msg="chore: clean history" ;;
+          esac
+          echo "squashed commit message: $msg"
+
+          git checkout --orphan clean-root
+          git add -A
+          git commit -m "$msg"
+          git push --force origin HEAD:main
